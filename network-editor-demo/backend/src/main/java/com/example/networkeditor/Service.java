@@ -425,7 +425,7 @@ public class Service {
                     .setId(equipmentId)
                     .setMinP(0).setMaxP(0).setTargetP(0).setTargetQ(0);
 
-            case "SHUNT" -> voltageLevel.newShuntCompensator()
+            case "SHUNT_COMPENSATOR" -> voltageLevel.newShuntCompensator()
                     .setId(equipmentId)
                     .setSectionCount(0)
                     .newLinearModel().setBPerSection(1).setMaximumSectionCount(1).add();

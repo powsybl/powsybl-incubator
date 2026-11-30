@@ -1,7 +1,7 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
 import type { SvgDomService, RemovedDomElement } from '../dom/SvgDomService.ts';
-import { removal, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, type NetworkChange } from '../changes/changes.ts';
 import type {
     DeleteScope,
     ElementType,
@@ -72,7 +72,10 @@ export class DeleteElementCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [removal(this.equipmentId, this.type, this.kind === 'bay')];
+        const equipmentType = equipmentTypeOf(this.type);
+        return this.kind === 'bay'
+            ? [{ kind: 'REMOVE_FEEDER_BAY', connectableId: this.equipmentId, equipmentType }]
+            : [{ kind: 'REMOVE_ELEMENT', id: this.equipmentId, equipmentType }];
     }
 
     private removeFromDom(svgId: string): void {

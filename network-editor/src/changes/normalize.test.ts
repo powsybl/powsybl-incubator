@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type {
-    Attributes,
     CreateCouplingDevice,
     CreateFeederBay,
     CreateInjection,
@@ -13,6 +12,7 @@ import type {
     UpdateAttributes,
 } from './changes.ts';
 import { normalizeChanges } from './normalize.ts';
+import type { EquipmentProperties } from '../types.ts';
 
 // Helper factories for building test changes
 function load(id: string, overrides: Partial<CreateFeederBay> = {}): CreateFeederBay {
@@ -29,7 +29,7 @@ function load(id: string, overrides: Partial<CreateFeederBay> = {}): CreateFeede
     };
 }
 
-function generator(id: string, attributes: Attributes = {}): CreateFeederBay {
+function generator(id: string, attributes: EquipmentProperties = {}): CreateFeederBay {
     return {
         kind: 'CREATE_FEEDER_BAY',
         equipmentType: 'GENERATOR',
@@ -75,7 +75,7 @@ function rename(id: string, newId: string): Rename {
     return { kind: 'RENAME', id, newId };
 }
 
-function update(id: string, attributes: Attributes, equipmentType: UpdateAttributes['equipmentType'] = 'LOAD'): UpdateAttributes {
+function update(id: string, attributes: EquipmentProperties, equipmentType: UpdateAttributes['equipmentType'] = 'LOAD'): UpdateAttributes {
     return { kind: 'UPDATE_ATTRIBUTES', equipmentType, id, attributes };
 }
 

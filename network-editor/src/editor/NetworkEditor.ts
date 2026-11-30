@@ -105,10 +105,7 @@ export class NetworkEditor {
         this.core.redo();
     }
 
-    /**
-     * The change set to send to the backend, normalized: call it when the user sends.
-     * Send it as `{ formatVersion: CHANGE_FORMAT_VERSION, changes }`.
-     */
+    /** The change set to send to the backend, normalized: call it when the user sends. */
     getChanges(): NetworkChange[] {
         return this.core.getChanges();
     }

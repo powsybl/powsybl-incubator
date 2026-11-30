@@ -1,5 +1,5 @@
 import type { Command } from './Command.ts';
-import { moveFeederBay, type NetworkChange } from '../changes/changes.ts';
+import type { NetworkChange } from '../changes/changes.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
 import type { SvgDomService } from '../dom/SvgDomService.ts';
 import type {
@@ -9,7 +9,7 @@ import type {
     NodeMetadata,
     OrderClaim,
 } from '../types.ts';
-import type {BayTurn} from "../layout/bayFlip.ts";
+import type { BayTurn } from '../layout/bayFlip.ts';
 
 export class UpdateBayPositionCommand implements Command {
 
@@ -50,15 +50,14 @@ export class UpdateBayPositionCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [
-            moveFeederBay(
-                this.feeder.vlId,
-                this.equipmentId,
-                this.model.connectedBusbarSection(this.node) ?? null,
-                this.position.order,
-                this.position.direction,
-                this.model.feederSide(this.node),
-            ),
-        ];
+        return [{
+            kind: 'MOVE_FEEDER_BAY',
+            connectableId: this.equipmentId,
+            targetVoltageLevelId: this.feeder.vlId,
+            targetBusOrBusbarSectionId: this.model.connectedBusbarSection(this.node),
+            positionOrder: this.position.order,
+            direction: this.position.direction,
+            side: this.model.feederSide(this.node),
+        }];
     }
 }

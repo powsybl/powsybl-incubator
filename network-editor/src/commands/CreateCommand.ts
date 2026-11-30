@@ -1,6 +1,6 @@
 import type { PendingCreateCommand } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { createFeederBay, createInjection, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, type EquipmentType, type Extra, type NetworkChange } from '../changes/changes.ts';
 import {
     NODE_COMPONENT_TYPE,
     newCreatedNodeId,
@@ -25,7 +25,7 @@ export class CreateCommand implements PendingCreateCommand {
         private readonly properties: EquipmentProperties,
         private readonly model: EditorModel,
         private readonly bay?: BayPosition,
-        private readonly fields: Readonly<Record<string, unknown>> = {},
+        private readonly extra?: Extra,
     ) {
         this.node = {
             id: newCreatedNodeId(equipmentId),
@@ -62,17 +62,30 @@ export class CreateCommand implements PendingCreateCommand {
     }
 
     toChanges(): NetworkChange[] {
-        const { target, type, equipmentId, properties, fields } = this;
+        const { target, equipmentId: id, properties, extra } = this;
+        const equipmentType = equipmentTypeOf(this.type) as EquipmentType;
         if (target.kind === 'NODE') {
-            return [createInjection(type, equipmentId, target.vlId, target.node, properties, fields)];
+            return [{
+                kind: 'CREATE_INJECTION',
+                equipmentType,
+                id,
+                voltageLevelId: target.vlId,
+                node: target.node,
+                attributes: { ...properties },
+                ...(extra && { extra }),
+            }];
         }
-        const placement = {
+        return [{
+            kind: 'CREATE_FEEDER_BAY',
+            equipmentType,
+            id,
             voltageLevelId: target.vlId,
-            busbarSectionId: target.busbarSectionId,
-            order: this.bay?.order,
+            busOrBusbarSectionId: target.busbarSectionId,
+            positionOrder: this.bay?.order,
             direction: this.bay?.direction,
-        };
-        return [createFeederBay(type, equipmentId, placement, properties, fields)];
+            attributes: { ...properties },
+            ...(extra && { extra }),
+        }];
     }
 
     get createSpec(): CreateSpec {

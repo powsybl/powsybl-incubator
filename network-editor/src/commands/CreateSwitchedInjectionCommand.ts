@@ -1,6 +1,6 @@
 import type { PendingCreateCommand } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { createInjection, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, switchKind, type EquipmentType, type NetworkChange } from '../changes/changes.ts';
 import {
     NODE_COMPONENT_TYPE,
     newCreatedNodeId,
@@ -56,8 +56,15 @@ export class CreateSwitchedInjectionCommand implements PendingCreateCommand {
     }
 
     toChanges(): NetworkChange[] {
-        const behindSwitch = { id: this.switchId, type: this.switchType };
-        return [createInjection(this.type, this.equipmentId, this.vlId, this.iidmNode, this.properties, {}, behindSwitch)];
+        return [{
+            kind: 'CREATE_INJECTION',
+            equipmentType: equipmentTypeOf(this.type) as EquipmentType,
+            id: this.equipmentId,
+            voltageLevelId: this.vlId,
+            node: this.iidmNode,
+            switch: { id: this.switchId, kind: switchKind(this.switchType) },
+            attributes: { ...this.properties },
+        }];
     }
 
     get createSpec(): CreateSpec {

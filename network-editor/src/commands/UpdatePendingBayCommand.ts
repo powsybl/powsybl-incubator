@@ -1,6 +1,6 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { moveFeederBay, type NetworkChange } from '../changes/changes.ts';
+import type { NetworkChange } from '../changes/changes.ts';
 import { toDirection, type BayPosition, type BusbarTarget } from '../types.ts';
 
 export class UpdatePendingBayCommand implements Command {
@@ -28,15 +28,13 @@ export class UpdatePendingBayCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [
-            moveFeederBay(
-                this.busbar.vlId,
-                this.equipmentId,
-                this.busbar.busbarSectionId,
-                this.position.order,
-                this.position.direction,
-                null,
-            ),
-        ];
+        return [{
+            kind: 'MOVE_FEEDER_BAY',
+            connectableId: this.equipmentId,
+            targetVoltageLevelId: this.busbar.vlId,
+            targetBusOrBusbarSectionId: this.busbar.busbarSectionId,
+            positionOrder: this.position.order,
+            direction: this.position.direction,
+        }];
     }
 }

@@ -1,4 +1,5 @@
 import { pushTo, removeById, removeFrom } from '../utils.ts';
+import type { BranchSide } from '../changes/changes.ts';
 import {
     BAY_TRAVERSABLE_TYPES,
     BUSBAR_SECTION_TYPE,
@@ -172,9 +173,10 @@ export class EditorModel {
         return this.feederInfosById.get(id);
     }
 
-    feederSide(feeder: NodeMetadata): string | null {
+    /** The side of a branch the feeder stands for (ONE, TWO, THREE), undefined for an injection. */
+    feederSide(feeder: NodeMetadata): BranchSide | undefined {
         const infos = this.getFeederInfosForEquipment(feeder.equipmentId ?? '');
-        return infos.find((info) => info.id.startsWith(feeder.id) && info.side)?.side ?? null;
+        return infos.find((info) => info.id.startsWith(feeder.id) && info.side)?.side as BranchSide | undefined;
     }
 
     setFeederDirection(nodeId: string, direction: FeederDirection): void {

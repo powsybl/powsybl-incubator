@@ -1,7 +1,7 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
 import type { ElementType, EquipmentProperties } from '../types.ts';
-import { updateAttributes, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, type Extra, type NetworkChange } from '../changes/changes.ts';
 
 export class UpdatePropertiesCommand implements Command {
     private previous: EquipmentProperties = {};
@@ -14,7 +14,7 @@ export class UpdatePropertiesCommand implements Command {
         changes: EquipmentProperties,
         private readonly model: EditorModel,
         private readonly onChanged: (equipmentId: string, changes: EquipmentProperties) => void,
-        private readonly fields: Readonly<Record<string, unknown>> = {},
+        private readonly extra?: Extra,
     ) {
         this.changes = { ...changes };
     }
@@ -34,6 +34,12 @@ export class UpdatePropertiesCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [updateAttributes(this.type, this.equipmentId, this.changes, this.fields)];
+        return [{
+            kind: 'UPDATE_ATTRIBUTES',
+            equipmentType: equipmentTypeOf(this.type),
+            id: this.equipmentId,
+            attributes: { ...this.changes },
+            ...(this.extra && { extra: this.extra }),
+        }];
     }
 }

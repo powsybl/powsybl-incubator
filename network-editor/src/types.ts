@@ -9,7 +9,7 @@ import type {
 } from '@powsybl/network-viewer-core';
 import type { EditorAction } from './actions/actions.ts';
 import type { ActionMenuItem } from './actions/menu.ts';
-import type { NetworkChange } from './changes/changes.ts';
+import type { Extra, NetworkChange } from './changes/changes.ts';
 
 export type { SLDMetadata };
 
@@ -319,7 +319,7 @@ export interface CreateSpec {
     direction?: FeederDirection;
     order?: number;
     switchType?: ElementType;
-    fields?: Readonly<Record<string, unknown>>;
+    extra?: Extra;
 }
 
 export interface ViewerCallbacks {

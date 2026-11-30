@@ -220,6 +220,18 @@ describe('EditorCore creations from a host form', () => {
         expect(core.getProperties('X')).not.toHaveProperty('properties');
     });
 
+    it('leaves extra out of the JSON when the form gives nothing the editor does not know', () => {
+        const { core, model } = setup();
+        const action = feederBayAction(core, model);
+        action.run({ ...action.initial, equipmentId: 'X' });
+        core.applyProperties('X', { p0: 5 });
+        core.applyProperties(EXISTING_LOAD, { p0: 5 });
+
+        const sent = JSON.parse(JSON.stringify(core.getChanges())) as object[];
+        expect(sent).toHaveLength(2);
+        for (const change of sent) expect(change).not.toHaveProperty('extra');
+    });
+
     it('keeps the host fields through a rename and a property edit', () => {
         const { core, model } = setup();
         const action = feederBayAction(core, model);

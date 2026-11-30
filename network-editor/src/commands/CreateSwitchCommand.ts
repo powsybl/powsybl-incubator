@@ -1,6 +1,6 @@
 import type { PendingCreateCommand } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { createSwitch, type NetworkChange } from '../changes/changes.ts';
+import { switchKind, type NetworkChange } from '../changes/changes.ts';
 import {
     NODE_COMPONENT_TYPE,
     newCreatedNodeId,
@@ -53,7 +53,15 @@ export class CreateSwitchCommand implements PendingCreateCommand {
     }
 
     toChanges(): NetworkChange[] {
-        return [createSwitch(this.type, this.equipmentId, this.vlId, this.node1, this.node2, this.properties.open === true)];
+        return [{
+            kind: 'CREATE_SWITCH',
+            id: this.equipmentId,
+            voltageLevelId: this.vlId,
+            switchKind: switchKind(this.type),
+            node1: this.node1,
+            node2: this.node2,
+            open: this.properties.open === true,
+        }];
     }
 
     get createSpec(): CreateSpec {

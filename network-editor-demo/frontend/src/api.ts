@@ -1,6 +1,6 @@
 import axios from "axios";
 import type {NetworkInfo, Sld} from "./types.ts";
-import {CHANGE_FORMAT_VERSION, type NetworkChange} from "@powsybl/network-editor";
+import type {NetworkChange} from "@powsybl/network-editor";
 
 export const uploadNetwork = (file: File) => {
     const formData = new FormData()
@@ -21,5 +21,5 @@ export const getSld = (vlId: string) =>
 
 export const sendChanges = (changes: NetworkChange[]) =>
     axios
-        .post<void>('/api/network/modifications', { formatVersion: CHANGE_FORMAT_VERSION, changes })
+        .post<void>('/api/network/modifications', changes)
         .then((res) => res.data)

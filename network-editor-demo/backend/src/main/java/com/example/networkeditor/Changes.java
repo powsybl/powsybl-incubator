@@ -5,20 +5,11 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.powsybl.iidm.network.extensions.ConnectablePosition;
 
-import java.util.List;
 import java.util.Map;
 
-/**
- * The change set of @powsybl/network-editor (docs/format-change-set.md), read without GridSuite.
- * Plain data: Service applies each change with powsybl-iidm-modification and the IIDM API.
- * The "extra" field of a change holds host data a PowSyBl backend ignores: it is not read.
- */
 public final class Changes {
 
     private Changes() {
-    }
-
-    public record ChangeSet(int formatVersion, List<Change> changes) {
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")

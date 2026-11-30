@@ -110,11 +110,7 @@ public class Controller {
     // MODIFICATORS
 
     @PostMapping("/modifications")
-    public void applyChanges(@RequestBody Changes.ChangeSet changeSet) {
-        if (changeSet.formatVersion() != 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported format version " + changeSet.formatVersion());
-        }
-        List<Changes.Change> changes = changeSet.changes();
+    public void applyChanges(@RequestBody List<Changes.Change> changes) {
         Network copy = NetworkSerDe.copy(networkState.get());
         for (int i = 0; i < changes.size(); i++) {
             Changes.Change change = changes.get(i);

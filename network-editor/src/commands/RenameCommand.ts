@@ -1,6 +1,6 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { rename, type NetworkChange } from '../changes/changes.ts';
+import type { NetworkChange } from '../changes/changes.ts';
 
 export class RenameCommand implements Command {
     constructor(
@@ -21,6 +21,6 @@ export class RenameCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [rename(this.equipmentId, this.newId)];
+        return [{ kind: 'RENAME', id: this.equipmentId, newId: this.newId }];
     }
 }

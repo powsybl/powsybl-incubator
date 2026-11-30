@@ -1,5 +1,5 @@
 import type { Command } from './Command.ts';
-import { moveFeederBay, type NetworkChange } from '../changes/changes.ts';
+import type { BranchSide, NetworkChange } from '../changes/changes.ts';
 import type { BayPosition, BusbarTarget, EquipmentTarget, OrderClaim } from '../types.ts';
 
 export class MoveBayCommand implements Command {
@@ -13,7 +13,7 @@ export class MoveBayCommand implements Command {
         markerNodeId: string,
         private readonly position: BayPosition,
         feederNodeId: string,
-        private readonly connectionSide: string | null,
+        private readonly side: BranchSide | undefined,
     ) {
         this.orderClaims = [{
             vlId: destination.vlId,
@@ -38,15 +38,14 @@ export class MoveBayCommand implements Command {
     undo(): void {}
 
     toChanges(): NetworkChange[] {
-        return [
-            moveFeederBay(
-                this.destination.vlId,
-                this.equipmentId,
-                this.destination.busbarSectionId,
-                this.position.order,
-                this.position.direction,
-                this.connectionSide,
-            ),
-        ];
+        return [{
+            kind: 'MOVE_FEEDER_BAY',
+            connectableId: this.equipmentId,
+            targetVoltageLevelId: this.destination.vlId,
+            targetBusOrBusbarSectionId: this.destination.busbarSectionId,
+            positionOrder: this.position.order,
+            direction: this.position.direction,
+            side: this.side,
+        }];
     }
 }

@@ -126,7 +126,7 @@ describe('EditorModel lookups and reservations', () => {
         expect(model.getFeederInfoById('missing')).toBeUndefined();
         expect(model.getFeederInfosForEquipment('LOAD1')).toHaveLength(1);
         expect(model.feederSide(node(model, 'load1'))).toBe('ONE');
-        expect(model.feederSide(node(model, 'loadA'))).toBeNull();
+        expect(model.feederSide(node(model, 'loadA'))).toBeUndefined();
     });
 
     it('reserves and releases ids while recognizing existing equipment', () => {

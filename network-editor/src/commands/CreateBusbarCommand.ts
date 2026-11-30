@@ -1,6 +1,6 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { createBusbarSection, type NetworkChange } from '../changes/changes.ts';
+import type { NetworkChange } from '../changes/changes.ts';
 
 export class CreateBusbarCommand implements Command {
     constructor(
@@ -19,6 +19,13 @@ export class CreateBusbarCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        return [createBusbarSection(this.equipmentId, this.vlId, this.busbarIndex)];
+        // A new busbar is drawn on a busbar of its own, so it holds the first section.
+        return [{
+            kind: 'CREATE_BUSBAR_SECTION',
+            id: this.equipmentId,
+            voltageLevelId: this.vlId,
+            busbarIndex: this.busbarIndex,
+            sectionIndex: 1,
+        }];
     }
 }

@@ -5,9 +5,8 @@ import type { ElementType, EquipmentProperties, FeederDirection } from '../types
  * Each `kind` is named after its powsybl-iidm-modification class when there is one (CreateFeederBay,
  * CreateCouplingDevice, RemoveFeederBay, MoveFeederBay), and its fields after the builder parameters or the
  * pypowsybl columns. Attribute names are the IIDM ones (p0, targetP, voltageRegulatorOn...).
- * See docs/format-change-set.md.
+ * Optional fields are left out when they have no value.
  */
-export const CHANGE_FORMAT_VERSION = 1;
 
 export type EquipmentType =
     | 'LOAD'
@@ -27,10 +26,13 @@ export type EquipmentType =
 
 export type SwitchKind = 'BREAKER' | 'DISCONNECTOR' | 'LOAD_BREAK_SWITCH';
 
-/** IIDM attribute values by attribute name. */
-export type Attributes = EquipmentProperties;
+export type BranchSide = 'ONE' | 'TWO' | 'THREE';
 
-/** Host data the editor does not interpret: carried and merged as is, ignored by a PowSyBl backend. */
+/**
+ * Host data: the values given to `action.run(values)` outside the editor schema, null ones aside.
+ * The editor never reads them: it merges them per equipment (the last value wins) and hands them back.
+ * Only on the changes a form produces, and absent when empty. A PowSyBl backend ignores them.
+ */
 export type Extra = Record<string, unknown>;
 
 /** A new injection in a new feeder bay on a busbar section: CreateFeederBay, pypowsybl `create_<type>_bay`. */
@@ -42,7 +44,7 @@ export interface CreateFeederBay {
     busOrBusbarSectionId: string;
     positionOrder?: number;
     direction?: FeederDirection;
-    attributes: Attributes;
+    attributes: EquipmentProperties;
     extra?: Extra;
 }
 
@@ -54,7 +56,7 @@ export interface CreateInjection {
     voltageLevelId: string;
     node: number;
     switch?: { id: string; kind: SwitchKind };
-    attributes: Attributes;
+    attributes: EquipmentProperties;
     extra?: Extra;
 }
 
@@ -108,7 +110,7 @@ export interface MoveFeederBay {
     targetBusOrBusbarSectionId?: string;
     positionOrder?: number;
     direction?: FeederDirection;
-    side?: string;
+    side?: BranchSide;
 }
 
 /** IIDM setters, pypowsybl `update_<type>s`. A switch opens or closes through `open`. */
@@ -116,7 +118,7 @@ export interface UpdateAttributes {
     kind: 'UPDATE_ATTRIBUTES';
     equipmentType?: EquipmentType;
     id: string;
-    attributes: Attributes;
+    attributes: EquipmentProperties;
     extra?: Extra;
 }
 
@@ -165,128 +167,4 @@ export function equipmentTypeOf(type: ElementType): EquipmentType | undefined {
 
 export function switchKind(type: ElementType): SwitchKind {
     return type === 'DISCONNECTOR' || type === 'LOAD_BREAK_SWITCH' ? type : 'BREAKER';
-}
-
-export interface FeederBayPlacement {
-    voltageLevelId: string;
-    busbarSectionId: string;
-    order?: number;
-    direction?: FeederDirection;
-}
-
-export function createFeederBay(
-    type: ElementType,
-    id: string,
-    placement: FeederBayPlacement,
-    attributes: Attributes,
-    extra: Extra = {},
-): CreateFeederBay {
-    return withExtra<CreateFeederBay>({
-        kind: 'CREATE_FEEDER_BAY',
-        equipmentType: equipmentTypeOf(type) as EquipmentType,
-        id,
-        voltageLevelId: placement.voltageLevelId,
-        busOrBusbarSectionId: placement.busbarSectionId,
-        ...defined({ positionOrder: placement.order, direction: placement.direction }),
-        attributes: { ...attributes },
-    }, extra);
-}
-
-export function createInjection(
-    type: ElementType,
-    id: string,
-    voltageLevelId: string,
-    node: number,
-    attributes: Attributes,
-    extra: Extra = {},
-    behindSwitch?: { id: string; type: ElementType },
-): CreateInjection {
-    return withExtra<CreateInjection>({
-        kind: 'CREATE_INJECTION',
-        equipmentType: equipmentTypeOf(type) as EquipmentType,
-        id,
-        voltageLevelId,
-        node,
-        ...(behindSwitch ? { switch: { id: behindSwitch.id, kind: switchKind(behindSwitch.type) } } : {}),
-        attributes: { ...attributes },
-    }, extra);
-}
-
-export function createSwitch(
-    type: ElementType,
-    id: string,
-    voltageLevelId: string,
-    node1: number,
-    node2: number,
-    open: boolean,
-): CreateSwitch {
-    return { kind: 'CREATE_SWITCH', id, voltageLevelId, switchKind: switchKind(type), node1, node2, open };
-}
-
-export function createBusbarSection(id: string, voltageLevelId: string, busbarIndex: number): CreateBusbarSection {
-    return { kind: 'CREATE_BUSBAR_SECTION', id, voltageLevelId, busbarIndex, sectionIndex: 1 };
-}
-
-export function createCouplingDevice(
-    voltageLevelId: string,
-    busbarSectionId1: string,
-    busbarSectionId2: string,
-): CreateCouplingDevice {
-    return {
-        kind: 'CREATE_COUPLING_DEVICE',
-        voltageLevelId,
-        busOrBusbarSectionId1: busbarSectionId1,
-        busOrBusbarSectionId2: busbarSectionId2,
-    };
-}
-
-export function removal(id: string, type: ElementType, withBay: boolean): RemoveFeederBay | RemoveElement {
-    const equipmentType = equipmentTypeOf(type);
-    return withBay
-        ? { kind: 'REMOVE_FEEDER_BAY', connectableId: id, ...defined({ equipmentType }) }
-        : { kind: 'REMOVE_ELEMENT', id, ...defined({ equipmentType }) };
-}
-
-export function moveFeederBay(
-    voltageLevelId: string,
-    connectableId: string,
-    busbarSectionId: string | null,
-    order: number | undefined,
-    direction: FeederDirection | undefined,
-    side: string | null,
-): MoveFeederBay {
-    return {
-        kind: 'MOVE_FEEDER_BAY',
-        connectableId,
-        targetVoltageLevelId: voltageLevelId,
-        ...defined({
-            targetBusOrBusbarSectionId: busbarSectionId ?? undefined,
-            positionOrder: order,
-            direction,
-            side: side ?? undefined,
-        }),
-    };
-}
-
-export function updateAttributes(type: ElementType, id: string, attributes: Attributes, extra: Extra = {}): UpdateAttributes {
-    return withExtra<UpdateAttributes>({
-        kind: 'UPDATE_ATTRIBUTES',
-        ...defined({ equipmentType: equipmentTypeOf(type) }),
-        id,
-        attributes: { ...attributes },
-    }, extra);
-}
-
-export function rename(id: string, newId: string): Rename {
-    return { kind: 'RENAME', id, newId };
-}
-
-/** `extra` only when the host gave something: a PowSyBl backend never sees an empty one. */
-export function withExtra<T extends { extra?: Extra }>(change: T, extra: Extra): T {
-    return Object.keys(extra).length > 0 ? { ...change, extra: { ...extra } } : change;
-}
-
-/** The fields that have a value: optional fields stay absent from the JSON instead of null. */
-function defined<T extends Record<string, unknown>>(fields: T): Partial<T> {
-    return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
 }

@@ -1,4 +1,5 @@
 import { availableOperations, creatableTypesFor } from './operations.ts';
+import type { Extra } from '../changes/changes.ts';
 import { defaultsOf, EQUIPMENT_ID, schemaFor, type PropertyDescriptor } from './properties.ts';
 import {
     SWITCH_TYPES,
@@ -68,11 +69,7 @@ interface ActionHost {
     createSwitch(spec: CreateSpec): boolean;
     replaceEquipment(equipmentId: string, newEquipment: CreateSpec): boolean;
     renameEquipment(equipmentId: string, newId: string): boolean;
-    applyProperties(
-        equipmentId: string,
-        changes: EquipmentProperties,
-        fields?: Readonly<Record<string, unknown>>,
-    ): boolean;
+    applyProperties(equipmentId: string, attributes: EquipmentProperties, extra?: Extra): boolean;
     deleteElements(equipmentIds: readonly string[], kind: 'element' | 'bay'): boolean;
     beginBayMove(equipmentId: string): boolean;
     createBusbar(targetId: string, equipmentId: string): boolean;
@@ -162,15 +159,15 @@ function specFromValues(type: ElementType, values: ActionValues): CreateSpec | u
     const provisionalId = text(equipmentId);
     if (!provisionalId) return undefined;
 
-    const schema = schemaFor(type, 'create');
+    const { attributes, extra } = splitValues(schemaFor(type, 'create'), rest);
     return {
         type,
-        properties: schemaValues(schema, rest),
+        properties: attributes,
         provisionalId,
         order: typeof positionOrder === 'number' ? positionOrder : undefined,
         direction: toDirection(text(direction)),
         switchType: switchKind === undefined ? undefined : toElementType(text(switchKind)),
-        fields: extraValues(schema, rest),
+        extra,
     };
 }
 
@@ -248,24 +245,26 @@ function isOnTarget(target: BusbarTarget, values: ActionValues): boolean {
         && (busOrBusbarSectionId === undefined || busOrBusbarSectionId === target.busbarSectionId);
 }
 
-/** Scalar values of the keys the schema knows: what the editor stores as properties. */
-function schemaValues(schema: readonly PropertyDescriptor[], values: ActionValues): EquipmentProperties {
-    const properties: EquipmentProperties = {};
-    for (const { key } of schema) {
-        const value = values[key];
-        if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
-            properties[key] = value;
+/**
+ * Splits host values: the scalar values of the keys the schema knows are the `attributes` the editor
+ * stores; any other key, null ones aside, is host data carried as is in the change `extra`
+ * (undefined when there is none).
+ */
+export function splitValues(
+    schema: readonly PropertyDescriptor[],
+    values: ActionValues,
+): { attributes: EquipmentProperties; extra?: Extra } {
+    const known = new Set(schema.map(({ key }) => key));
+    const attributes: EquipmentProperties = {};
+    const extra: Extra = {};
+    for (const [key, value] of Object.entries(values)) {
+        if (value === null || value === undefined) continue;
+        if (!known.has(key)) extra[key] = value;
+        else if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+            attributes[key] = value;
         }
     }
-    return properties;
-}
-
-/** The values of the keys the schema does not know: host data carried as is in the change `extra`. */
-function extraValues(schema: readonly PropertyDescriptor[], values: ActionValues): Record<string, unknown> {
-    const known = new Set(schema.map(({ key }) => key));
-    return Object.fromEntries(
-        Object.entries(values).filter(([key, value]) => !known.has(key) && value !== null && value !== undefined),
-    );
+    return Object.keys(extra).length > 0 ? { attributes, extra } : { attributes };
 }
 
 /**
@@ -282,16 +281,15 @@ function editEquipment(
     // A bay only moves within its voltage level.
     if (voltageLevelId !== undefined && voltageLevelId !== target.vlId) return false;
 
-    const known = schemaValues(form, rest);
-    const extra = extraValues(form, rest);
-    const hasEdits = Object.keys(known).length > 0 || Object.keys(extra).length > 0;
+    const { attributes, extra } = splitValues(form, rest);
+    const hasEdits = Object.keys(attributes).length > 0 || extra !== undefined;
     const busbar = text(busOrBusbarSectionId);
 
     return host.group(() => {
         if (busbar !== undefined && !moveToBusbar(host, target.equipmentId, busbar)) return false;
         const position = bayPositionChange(host.getBayPosition(target.equipmentId), positionOrder, direction);
         if (position && !host.setBayPosition(target.equipmentId, position)) return false;
-        if (hasEdits && !host.applyProperties(target.equipmentId, known, extra)) return false;
+        if (hasEdits && !host.applyProperties(target.equipmentId, attributes, extra)) return false;
         return busbar !== undefined || position !== undefined || hasEdits;
     });
 }
@@ -372,16 +370,10 @@ function equipmentActions(
 
         case 'TOGGLE_SWITCH': {
             const open = host.getProperties(equipmentId).open;
-            if (typeof open != "boolean") return [];
-
+            if (typeof open !== 'boolean') return [];
             return [
-                plain(
-                    target,
-                    operation,
-                    () => host.applyProperties(equipmentId, { open: !open }),
-                    { kind: 'STATE', open }
-                )
-            ]
+                plain(target, operation, () => host.applyProperties(equipmentId, { open: !open }), { kind: 'STATE', open }),
+            ];
         }
 
         case 'UPDATE_PROPERTIES': {
@@ -391,7 +383,7 @@ function equipmentActions(
                         ? { ...descriptor, readOnly: true }
                         : descriptor,
             );
-            const { equipmentId: _id, ...known } = schemaValues(form, host.getProperties(equipmentId));
+            const { equipmentId: _id, ...known } = splitValues(form, host.getProperties(equipmentId)).attributes;
             return [
                 {
                     id: createOperationId(target, operation),
@@ -482,13 +474,12 @@ function renameAction(host: ActionHost, target: EditTarget): EditorAction[] {
     ];
 }
 
-
 function plain(
     target: EquipmentTarget,
-    operation: EditOperation,run: () => boolean,
-    subject?:ActionSubject
-): EditorAction
-{
+    operation: EditOperation,
+    run: () => boolean,
+    subject?: ActionSubject,
+): EditorAction {
     return {
         id: createOperationId(target, operation),
         operation,

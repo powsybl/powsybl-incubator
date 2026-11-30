@@ -3,7 +3,7 @@ import { buildActions, switchAction, type EditorAction } from '../actions/action
 import { availableOperations, creatableTypesFor } from '../actions/operations.ts';
 import { pushTo } from '../utils.ts';
 import { menuItemsFor } from '../actions/menu.ts';
-import type { NetworkChange } from '../changes/changes.ts';
+import type { Extra, NetworkChange } from '../changes/changes.ts';
 import { normalizeChanges } from '../changes/normalize.ts';
 import { CommandStack } from '../commands/CommandStack.ts';
 import type { Command, PendingCreateCommand } from '../commands/Command.ts';
@@ -165,7 +165,7 @@ export class EditorCore {
                 spec.properties,
                 this.model,
                 bay,
-                spec.fields,
+                spec.extra,
             ),
         );
         return true;
@@ -423,12 +423,8 @@ export class EditorCore {
             .sort((a, b) => a.order! - b.order!);
     }
 
-    applyProperties(
-        equipmentId: string,
-        changes: EquipmentProperties,
-        fields: Readonly<Record<string, unknown>> = {},
-    ): boolean {
-        if (Object.keys(changes).length === 0 && Object.keys(fields).length === 0) return false;
+    applyProperties(equipmentId: string, attributes: EquipmentProperties, extra?: Extra): boolean {
+        if (Object.keys(attributes).length === 0 && !extra) return false;
 
         const type = this.equipmentType(equipmentId);
         if (!type) return false;
@@ -437,10 +433,10 @@ export class EditorCore {
             new UpdatePropertiesCommand(
                 equipmentId,
                 type,
-                changes,
+                attributes,
                 this.model,
                 this.repaintSwitchState,
-                fields,
+                extra,
             ),
         );
         return true;

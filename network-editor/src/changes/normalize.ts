@@ -1,28 +1,34 @@
-import {
-    rename,
-    withExtra,
-    type Attributes,
-    type CreateBusbarSection,
-    type CreateCouplingDevice,
-    type CreateFeederBay,
-    type CreateInjection,
-    type CreateSwitch,
-    type EquipmentType,
-    type Extra,
-    type MoveFeederBay,
-    type NetworkChange,
-    type RemoveElement,
-    type RemoveFeederBay,
-    type UpdateAttributes,
+import type {
+    CreateBusbarSection,
+    CreateCouplingDevice,
+    CreateFeederBay,
+    CreateInjection,
+    CreateSwitch,
+    Extra,
+    MoveFeederBay,
+    NetworkChange,
+    RemoveElement,
+    RemoveFeederBay,
+    UpdateAttributes,
 } from './changes.ts';
 
 type Creation = CreateFeederBay | CreateInjection | CreateSwitch | CreateBusbarSection;
 
 type Removal = RemoveFeederBay | RemoveElement;
 
-type Kind = 'REMOVAL' | 'RENAME' | 'CREATION' | 'COUPLING' | 'ATTRIBUTES' | 'MOVE';
-
-const OUTPUT_ORDER: Kind[] = ['REMOVAL', 'RENAME', 'CREATION', 'COUPLING', 'ATTRIBUTES', 'MOVE'];
+/** Output order: removals free ids before renames and creations reuse them; equal ranks keep their order. */
+const RANK: Record<NetworkChange['kind'], number> = {
+    REMOVE_FEEDER_BAY: 0,
+    REMOVE_ELEMENT: 0,
+    RENAME: 1,
+    CREATE_FEEDER_BAY: 2,
+    CREATE_INJECTION: 2,
+    CREATE_SWITCH: 2,
+    CREATE_BUSBAR_SECTION: 2,
+    CREATE_COUPLING_DEVICE: 3,
+    UPDATE_ATTRIBUTES: 4,
+    MOVE_FEEDER_BAY: 5,
+};
 
 interface CouplingHistory {
     change: CreateCouplingDevice;
@@ -34,7 +40,7 @@ interface EquipmentHistory {
     currentId: string;
     creation?: Creation;
     removal?: Removal;
-    update?: { equipmentType?: EquipmentType; attributes: Attributes; extra: Extra };
+    update?: UpdateAttributes;
     move?: MoveFeederBay;
 }
 
@@ -42,14 +48,14 @@ interface EquipmentHistory {
  * Turns the raw list of edits into the shortest equivalent change set:
  * 1. group the edits by equipment, following renames;
  * 2. emit one compact history per equipment (create + remove cancel out, edits fold into creations...);
- * 3. order the result by kind, so that removals free ids before renames and creations reuse them.
+ * 3. order the result by kind (`RANK`).
  */
 export function normalizeChanges(changes: readonly NetworkChange[]): NetworkChange[] {
     const { histories, couplings } = groupByEquipment(changes);
     if (hasRenameCycle(histories)) return [...changes];
 
     const emitted = [...histories.flatMap(emit), ...couplings.map(emitCoupling)];
-    return OUTPUT_ORDER.flatMap((kind) => emitted.filter((change) => kindOf(change) === kind));
+    return emitted.sort((a, b) => RANK[a.kind] - RANK[b.kind]);
 }
 
 /** `byCurrentId` follows renames: a later edit targets the equipment by its latest id. */
@@ -77,12 +83,12 @@ function groupByEquipment(
             couplings.push({ change, ends });
             continue;
         }
-
-        const equipmentId = equipmentIdOf(change);
-        if (kindOf(change) === 'CREATION') {
-            start(equipmentId, structuredClone(change as Creation));
+        if (isCreation(change)) {
+            start(change.id, structuredClone(change));
             continue;
         }
+
+        const equipmentId = equipmentIdOf(change);
         const history = historyOf(equipmentId);
         record(history, change);
 
@@ -109,13 +115,27 @@ function record(history: EquipmentHistory, change: NetworkChange): void {
             history.move = change;
             break;
         case 'UPDATE_ATTRIBUTES':
-            history.update = {
-                equipmentType: change.equipmentType ?? history.update?.equipmentType,
-                attributes: { ...history.update?.attributes, ...change.attributes },
-                extra: { ...history.update?.extra, ...change.extra },
-            };
+            history.update = mergeUpdates(history.update, change);
             break;
     }
+}
+
+/** Successive updates of one equipment make one: the later attributes and extra win. */
+function mergeUpdates(previous: UpdateAttributes | undefined, next: UpdateAttributes): UpdateAttributes {
+    if (!previous) return next;
+    return {
+        kind: 'UPDATE_ATTRIBUTES',
+        equipmentType: next.equipmentType ?? previous.equipmentType,
+        id: next.id,
+        attributes: { ...previous.attributes, ...next.attributes },
+        extra: mergeExtra(previous.extra, next.extra),
+    };
+}
+
+/** An empty extra stays absent: a PowSyBl backend never sees one. */
+function mergeExtra(previous: Extra | undefined, next: Extra | undefined): Extra | undefined {
+    const merged = { ...previous, ...next };
+    return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 /** A rename chain like A→B, B→A cannot be replayed as single renames: the list is then kept as is. */
@@ -133,10 +153,11 @@ function emit(history: EquipmentHistory): NetworkChange[] {
 }
 
 function emitExisting(history: EquipmentHistory): NetworkChange[] {
+    const { originalId, currentId, update, move } = history;
     const emitted: NetworkChange[] = [];
-    if (history.originalId !== history.currentId) emitted.push(rename(history.originalId, history.currentId));
-    if (history.update) emitted.push(updateOf(history, history.update));
-    if (history.move) emitted.push(moveOf(history, history.move));
+    if (originalId !== currentId) emitted.push({ kind: 'RENAME', id: originalId, newId: currentId });
+    if (update) emitted.push({ ...update, id: currentId });
+    if (move) emitted.push(moveOf(history, move));
     return emitted;
 }
 
@@ -153,28 +174,32 @@ function emitCreated(history: EquipmentHistory, creation: Creation): NetworkChan
         }
         case 'CREATE_INJECTION':
             // The switch of an injection behind a switch keeps its id: a rename only touches the injection.
-            return withMove(history, withUpdate(history, creation));
+            withUpdate(history, creation);
+            return withMove(history, creation);
         case 'CREATE_FEEDER_BAY':
-            return [withPlacement(history, withUpdate(history, creation))];
+            withUpdate(history, creation);
+            withPlacement(history, creation);
+            return [creation];
     }
 }
 
-function withUpdate<T extends CreateFeederBay | CreateInjection>(history: EquipmentHistory, creation: T): T {
-    if (!history.update) return creation;
+function withUpdate(history: EquipmentHistory, creation: CreateFeederBay | CreateInjection): void {
+    if (!history.update) return;
     creation.attributes = { ...creation.attributes, ...history.update.attributes };
-    return withExtra(creation, { ...creation.extra, ...history.update.extra });
+    const extra = mergeExtra(creation.extra, history.update.extra);
+    if (extra) creation.extra = extra;
 }
 
 /** A created bay that is moved is created where it ends up. */
-function withPlacement(history: EquipmentHistory, creation: CreateFeederBay): CreateFeederBay {
+function withPlacement(history: EquipmentHistory, creation: CreateFeederBay): void {
     const move = history.move;
-    if (!move) return creation;
+    if (!move) return;
     if (move.targetBusOrBusbarSectionId !== undefined) creation.busOrBusbarSectionId = move.targetBusOrBusbarSectionId;
     if (move.positionOrder !== undefined) creation.positionOrder = move.positionOrder;
     if (move.direction !== undefined) creation.direction = move.direction;
-    return creation;
 }
 
+/** Only a feeder bay is created where it ends up: other creations are followed by their move. */
 function withMove(history: EquipmentHistory, creation: Creation): NetworkChange[] {
     return history.move ? [creation, moveOf(history, history.move)] : [creation];
 }
@@ -185,38 +210,17 @@ function removalOf(history: EquipmentHistory, removal: Removal): Removal {
         : { ...removal, id: history.originalId };
 }
 
-function updateOf(history: EquipmentHistory, update: NonNullable<EquipmentHistory['update']>): UpdateAttributes {
-    const change: UpdateAttributes = {
-        kind: 'UPDATE_ATTRIBUTES',
-        ...(update.equipmentType ? { equipmentType: update.equipmentType } : {}),
-        id: history.currentId,
-        attributes: update.attributes,
-    };
-    return withExtra(change, update.extra);
-}
-
 function moveOf(history: EquipmentHistory, move: MoveFeederBay): MoveFeederBay {
     return { ...move, connectableId: history.currentId };
 }
 
-function kindOf(change: NetworkChange): Kind {
-    switch (change.kind) {
-        case 'REMOVE_FEEDER_BAY':
-        case 'REMOVE_ELEMENT':
-            return 'REMOVAL';
-        case 'RENAME':
-            return 'RENAME';
-        case 'CREATE_COUPLING_DEVICE':
-            return 'COUPLING';
-        case 'UPDATE_ATTRIBUTES':
-            return 'ATTRIBUTES';
-        case 'MOVE_FEEDER_BAY':
-            return 'MOVE';
-        default:
-            return 'CREATION';
-    }
+function isCreation(change: NetworkChange): change is Creation {
+    return change.kind === 'CREATE_FEEDER_BAY'
+        || change.kind === 'CREATE_INJECTION'
+        || change.kind === 'CREATE_SWITCH'
+        || change.kind === 'CREATE_BUSBAR_SECTION';
 }
 
-function equipmentIdOf(change: Exclude<NetworkChange, CreateCouplingDevice>): string {
+function equipmentIdOf(change: Exclude<NetworkChange, CreateCouplingDevice | Creation>): string {
     return change.kind === 'REMOVE_FEEDER_BAY' || change.kind === 'MOVE_FEEDER_BAY' ? change.connectableId : change.id;
 }

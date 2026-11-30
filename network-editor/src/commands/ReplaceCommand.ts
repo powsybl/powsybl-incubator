@@ -1,6 +1,6 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { createFeederBay, createInjection, removal, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, type EquipmentType, type NetworkChange } from '../changes/changes.ts';
 import type { SvgDomService, SymbolSnapshot } from '../dom/SvgDomService.ts';
 import {
     nodeComponentType,
@@ -63,24 +63,29 @@ export class ReplaceCommand implements Command {
      * replaced alone, so that the node and its switches stay.
      */
     toChanges(): NetworkChange[] {
-        const oldType = toElementType(this.oldComponentType);
+        const oldType = equipmentTypeOf(toElementType(this.oldComponentType));
+        const equipmentType = equipmentTypeOf(this.type) as EquipmentType;
         const voltageLevelId = this.node.vid ?? '';
+        const attributes = { ...this.properties };
         const busbarSectionId = this.model.busbarSectionOfBay(this.node);
         if (busbarSectionId === undefined && this.node.iidmNode !== undefined) {
             return [
-                removal(this.equipmentId, oldType, false),
-                createInjection(this.type, this.newId, voltageLevelId, this.node.iidmNode, this.properties),
+                { kind: 'REMOVE_ELEMENT', id: this.equipmentId, equipmentType: oldType },
+                { kind: 'CREATE_INJECTION', equipmentType, id: this.newId, voltageLevelId, node: this.node.iidmNode, attributes },
             ];
         }
-        const placement = {
-            voltageLevelId,
-            busbarSectionId: busbarSectionId ?? '',
-            order: this.node.order,
-            direction: toDirection(this.node.direction),
-        };
         return [
-            removal(this.equipmentId, oldType, true),
-            createFeederBay(this.type, this.newId, placement, this.properties),
+            { kind: 'REMOVE_FEEDER_BAY', connectableId: this.equipmentId, equipmentType: oldType },
+            {
+                kind: 'CREATE_FEEDER_BAY',
+                equipmentType,
+                id: this.newId,
+                voltageLevelId,
+                busOrBusbarSectionId: busbarSectionId ?? '',
+                positionOrder: this.node.order,
+                direction: toDirection(this.node.direction),
+                attributes,
+            },
         ];
     }
 

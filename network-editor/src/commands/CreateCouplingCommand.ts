@@ -1,5 +1,5 @@
 import type { Command } from './Command.ts';
-import { createCouplingDevice, type NetworkChange } from '../changes/changes.ts';
+import type { NetworkChange } from '../changes/changes.ts';
 import type { BusbarTarget } from '../types.ts';
 
 let nextPreview = 0;
@@ -24,6 +24,11 @@ export class CreateCouplingCommand implements Command {
     undo(): void {}
 
     toChanges(): NetworkChange[] {
-        return [createCouplingDevice(this.first.vlId, this.first.busbarSectionId, this.second.busbarSectionId)];
+        return [{
+            kind: 'CREATE_COUPLING_DEVICE',
+            voltageLevelId: this.first.vlId,
+            busOrBusbarSectionId1: this.first.busbarSectionId,
+            busOrBusbarSectionId2: this.second.busbarSectionId,
+        }];
     }
 }

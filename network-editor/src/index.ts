@@ -1,9 +1,9 @@
 export { NetworkEditor, type DiagramViewBox } from './editor/NetworkEditor.ts';
 
-export { CHANGE_FORMAT_VERSION, equipmentTypeOf } from './changes/changes.ts';
+export { equipmentTypeOf } from './changes/changes.ts';
 
 export type {
-    Attributes,
+    BranchSide,
     CreateBusbarSection,
     CreateCouplingDevice,
     CreateFeederBay,

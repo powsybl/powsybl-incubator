@@ -1,6 +1,6 @@
 import type { Command } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { equipmentTypeOf, type EquipmentType, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, type EquipmentType, type Extra, type NetworkChange } from '../changes/changes.ts';
 import type { SvgDomService, SymbolSnapshot } from '../dom/SvgDomService.ts';
 import {
     nodeComponentType,
@@ -27,6 +27,7 @@ export class ReplaceCommand implements Command {
         private readonly dom: SvgDomService,
         private readonly symbols: SymbolProvider,
         private readonly onRenamed: (oldId: string, newId: string) => void,
+        private readonly extra?: Extra,
     ) {
         this.oldComponentType = node.componentType;
         this.oldProperties = model.getProperties(equipmentId);
@@ -67,11 +68,20 @@ export class ReplaceCommand implements Command {
         const equipmentType = equipmentTypeOf(this.type) as EquipmentType;
         const voltageLevelId = this.node.vid ?? '';
         const attributes = { ...this.properties };
+        const extra = this.extra && { extra: this.extra };
         const busbarSectionId = this.model.busbarSectionOfBay(this.node);
         if (busbarSectionId === undefined && this.node.iidmNode !== undefined) {
             return [
                 { kind: 'REMOVE_ELEMENT', id: this.equipmentId, equipmentType: oldType },
-                { kind: 'CREATE_INJECTION', equipmentType, id: this.newId, voltageLevelId, node: this.node.iidmNode, attributes },
+                {
+                    kind: 'CREATE_INJECTION',
+                    equipmentType,
+                    id: this.newId,
+                    voltageLevelId,
+                    node: this.node.iidmNode,
+                    attributes,
+                    ...extra,
+                },
             ];
         }
         return [
@@ -85,6 +95,7 @@ export class ReplaceCommand implements Command {
                 positionOrder: this.node.order,
                 direction: toDirection(this.node.direction),
                 attributes,
+                ...extra,
             },
         ];
     }

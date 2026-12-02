@@ -52,7 +52,6 @@ export function actionKey(action: EditorAction): string {
 }
 
 interface ActionHost {
-    // Reads: what the forms show and which actions are offered.
     selectedTargets(): readonly EquipmentTarget[];
     getProperties(equipmentId: string): EquipmentProperties;
     getBayPosition(equipmentId: string): BayPosition | undefined;
@@ -110,7 +109,6 @@ export function buildActions(
     return availableOperations(target).flatMap((operation) => {
         const creatable = creatableTypesFor(operation);
         if (creatable.size > 0) {
-            // A replacement only offers the other types.
             const current = operation === 'REPLACE' && target.kind === 'EQUIPMENT' ? target.type : undefined;
             return [...creatable]
                 .filter((type) => type !== current)
@@ -245,11 +243,7 @@ function isOnTarget(target: BusbarTarget, values: ActionValues): boolean {
         && (busOrBusbarSectionId === undefined || busOrBusbarSectionId === target.busbarSectionId);
 }
 
-/**
- * Splits host values: the scalar values of the keys the schema knows are the `attributes` the editor
- * stores; any other key, null ones aside, is host data carried as is in the change `extra`
- * (undefined when there is none).
- */
+/** Schema keys become `attributes`; any other non-null key is host data, carried as `extra`. */
 export function splitValues(
     schema: readonly PropertyDescriptor[],
     values: ActionValues,
@@ -267,10 +261,7 @@ export function splitValues(
     return Object.keys(extra).length > 0 ? { attributes, extra } : { attributes };
 }
 
-/**
- * Applies host values as one step, or not at all: the bay placement goes through the bay edits,
- * the attributes through a property edit that also carries the unknown keys as `extra`.
- */
+/** One undo step, or none: the placement goes through the bay edits, the rest through a property edit. */
 function editEquipment(
     host: ActionHost,
     target: EquipmentTarget,
@@ -278,7 +269,6 @@ function editEquipment(
     values: ActionValues,
 ): boolean {
     const { equipmentId: _id, voltageLevelId, busOrBusbarSectionId, positionOrder, direction, ...rest } = values;
-    // A bay only moves within its voltage level.
     if (voltageLevelId !== undefined && voltageLevelId !== target.vlId) return false;
 
     const { attributes, extra } = splitValues(form, rest);
@@ -301,7 +291,6 @@ function moveToBusbar(host: ActionHost, equipmentId: string, busbarSectionId: st
     return destination !== undefined && host.moveFeederBay(equipmentId, destination.id);
 }
 
-/** The bay position the host values ask for (`positionOrder`, `direction`), when it moves the bay. */
 function bayPositionChange(current: BayPosition | undefined, positionOrder: unknown, direction: unknown): BayPosition | undefined {
     if (!current) return undefined;
     const order = typeof positionOrder === 'number' ? positionOrder : current.order;

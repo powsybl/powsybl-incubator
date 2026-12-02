@@ -19,7 +19,6 @@ export class CreateBusbarCommand implements Command {
     }
 
     toChanges(): NetworkChange[] {
-        // A new busbar is drawn on a busbar of its own, so it holds the first section.
         return [{
             kind: 'CREATE_BUSBAR_SECTION',
             id: this.equipmentId,

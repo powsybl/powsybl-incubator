@@ -120,7 +120,6 @@ function record(history: EquipmentHistory, change: NetworkChange): void {
     }
 }
 
-/** Successive updates of one equipment make one: the later attributes and extra win. */
 function mergeUpdates(previous: UpdateAttributes | undefined, next: UpdateAttributes): UpdateAttributes {
     if (!previous) return next;
     return {
@@ -132,7 +131,6 @@ function mergeUpdates(previous: UpdateAttributes | undefined, next: UpdateAttrib
     };
 }
 
-/** An empty extra stays absent: a PowSyBl backend never sees one. */
 function mergeExtra(previous: Extra | undefined, next: Extra | undefined): Extra | undefined {
     const merged = { ...previous, ...next };
     return Object.keys(merged).length > 0 ? merged : undefined;
@@ -173,7 +171,6 @@ function emitCreated(history: EquipmentHistory, creation: Creation): NetworkChan
             return withMove(history, creation);
         }
         case 'CREATE_INJECTION':
-            // The switch of an injection behind a switch keeps its id: a rename only touches the injection.
             withUpdate(history, creation);
             return withMove(history, creation);
         case 'CREATE_FEEDER_BAY':
@@ -190,7 +187,6 @@ function withUpdate(history: EquipmentHistory, creation: CreateFeederBay | Creat
     if (extra) creation.extra = extra;
 }
 
-/** A created bay that is moved is created where it ends up. */
 function withPlacement(history: EquipmentHistory, creation: CreateFeederBay): void {
     const move = history.move;
     if (!move) return;
@@ -199,7 +195,6 @@ function withPlacement(history: EquipmentHistory, creation: CreateFeederBay): vo
     if (move.direction !== undefined) creation.direction = move.direction;
 }
 
-/** Only a feeder bay is created where it ends up: other creations are followed by their move. */
 function withMove(history: EquipmentHistory, creation: Creation): NetworkChange[] {
     return history.move ? [creation, moveOf(history, history.move)] : [creation];
 }

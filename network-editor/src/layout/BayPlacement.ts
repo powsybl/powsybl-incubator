@@ -267,7 +267,6 @@ export function nearestSlot(
     );
 }
 
-/** The order each moved node takes. */
 function movedOrdersOf(claims: readonly OrderClaim[]): Map<string, number> {
     const orders = new Map<string, number>();
     for (const claim of claims) {

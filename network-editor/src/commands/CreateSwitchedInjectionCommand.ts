@@ -1,6 +1,6 @@
 import type { PendingCreateCommand } from './Command.ts';
 import type { EditorModel } from '../model/EditorModel.ts';
-import { equipmentTypeOf, switchKind, type EquipmentType, type NetworkChange } from '../changes/changes.ts';
+import { equipmentTypeOf, switchKind, type EquipmentType, type Extra, type NetworkChange } from '../changes/changes.ts';
 import {
     NODE_COMPONENT_TYPE,
     newCreatedNodeId,
@@ -27,6 +27,7 @@ export class CreateSwitchedInjectionCommand implements PendingCreateCommand {
         private readonly properties: EquipmentProperties,
         private readonly targetId: string,
         private readonly model: EditorModel,
+        private readonly extra?: Extra,
     ) {
         this.node = {
             id: newCreatedNodeId(equipmentId),
@@ -64,6 +65,7 @@ export class CreateSwitchedInjectionCommand implements PendingCreateCommand {
             node: this.iidmNode,
             switch: { id: this.switchId, kind: switchKind(this.switchType) },
             attributes: { ...this.properties },
+            ...(this.extra && { extra: this.extra }),
         }];
     }
 

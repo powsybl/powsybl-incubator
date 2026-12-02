@@ -243,6 +243,7 @@ export class EditorCore {
                 this.dom,
                 this.symbols,
                 this.onRenamed,
+                spec.extra,
             ),
         );
         return true;
@@ -270,7 +271,6 @@ export class EditorCore {
         );
     }
 
-    /** `NEW_LOAD`, then `NEW_LOAD_1`, `NEW_LOAD_2`… the first id not taken yet. */
     proposeEquipmentId(type: ElementType): string {
         const base = `NEW_${type}`;
         let equipmentId = base;
@@ -539,7 +539,6 @@ export class EditorCore {
         return this.model.getProperties(equipmentId);
     }
 
-    /** Debug overlay: shows the IIDM node each element stands on. */
     showIidmNodes(enabled: boolean): void {
         this.dom.setIidmOverlay(enabled ? this.model.collectNodeStatus() : new Map());
     }
@@ -712,6 +711,7 @@ export class EditorCore {
                 spec.properties,
                 target.id,
                 this.model,
+                spec.extra,
             ),
         );
         return true;
@@ -822,7 +822,6 @@ export class EditorCore {
         this.placeBayAt(gesture, this.dom.toDiagramX(event.clientX, event.clientY));
     }
 
-    /** Second click: keep the far end and let the host ask for the properties. */
     private pickSwitchEnd(gesture: SwitchGesture, node: NodeMetadata | undefined): void {
         const clicked = new Set(this.targetsAt(node).map((target) => target.id));
         const second = gesture.candidates.find((end) => clicked.has(end.id));

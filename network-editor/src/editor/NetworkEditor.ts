@@ -114,7 +114,6 @@ export class NetworkEditor {
         this.core.clearChanges();
     }
 
-    /** Debug overlay: shows the IIDM node each element stands on. */
     showIidmNodes(enabled: boolean): void {
         this.core.showIidmNodes(enabled);
     }

@@ -8,12 +8,13 @@ TypeScript component adding interactive editing to the single-line diagrams (SLD
 [powsybl-diagram](https://github.com/powsybl/powsybl-diagram).
 
 The editor **never mutates the network**. Every user edit is recorded as an undoable command, previewed in the diagram,
-and exposed as a **change set**: a normalized list of network modifications, in the format of
-[gridsuite-network-modification](https://github.com/gridsuite/network-modification), that the host application sends to
-its backend.
+and exposed as a **change set**: a normalized list of network changes, in the vocabulary of
+[powsybl-iidm-modification](https://github.com/powsybl/powsybl-core/tree/main/iidm/iidm-modification) and
+[pypowsybl](https://github.com/powsybl/pypowsybl), that the host application sends to its backend. The format depends on
+no backend library.
 
 ```
-powsybl-diagram ──► SVG + metadata ──► NetworkEditor ──► change set (NetworkModification[]) ──► host backend
+powsybl-diagram ──► SVG + metadata ──► NetworkEditor ──► change set (NetworkChange[]) ──► host backend
                                             ▲    │                                              │
                               host menus/forms   └── events                     applies it, redraws the SLD
 ```
@@ -30,6 +31,7 @@ powsybl-diagram ──► SVG + metadata ──► NetworkEditor ──► chang
   - [Events](#events)
   - [Actions, menus and forms](#actions-menus-and-forms)
 - [Operations and change set](#operations-and-change-set)
+  - [Host data (`extra`)](#host-data-extra)
 - [Styling](#styling)
 - [Limitations](#limitations)
 - [Development](#development)
@@ -46,13 +48,15 @@ powsybl-diagram ──► SVG + metadata ──► NetworkEditor ──► chang
   - busbars, below the existing ones;
   - couplings between two busbars of the same section.
 - **Deletion** of equipments and whole bays, **replacement** of an injection by another type, **renaming**, **property
-  update**.
+  update**, **opening / closing** a switch.
 - **Bay layout**: move a bay to another busbar, change its position, flip its direction.
 - **Previews drawn like powsybl-diagram**: pending creations use the SLD component symbols, bays are reflowed along the
   busbars, an equipment added on a node that already has a branch forks off into its own column.
 - **Undo / redo**, one command per user gesture.
 - **Change set** export, normalized: a creation followed by a deletion cancels out, renames and property edits of a
   created equipment are folded into its creation.
+- **Host data** (`extra`): form values the editor does not know travel with the change set, untouched, so any host can
+  add its own fields.
 - **Framework-agnostic and headless**: no React, no UI. The editor describes the available actions; the host renders
   menus and forms with its own design system.
 
@@ -64,7 +68,7 @@ powsybl-diagram ──► SVG + metadata ──► NetworkEditor ──► chang
 | [`@powsybl/network-viewer-core`](https://github.com/powsybl/powsybl-network-viewer) `^3.8.0-dev.0` (peer dependency) | Displays the SLD and provides the SLD component library (`createSldComponentElement`, `DefaultSldLibraryComponents`) used to draw previews. Not released yet: branch `cl-sld-viewer-expose-component-library`. |
 | SLD SVG and metadata from [powsybl-diagram](https://github.com/powsybl/powsybl-diagram), **with IIDM node metadata** | The editor maps diagram nodes to IIDM nodes (`iidmNode`, `iidmNode1`, `iidmNode2`) and busbars to their position (`busbarIndex`, `sectionIndex`). Without them, nodes and busbars are not editable. Added in SLD metadata version `1.2`, not released yet: branch `cl-sld-metadata-extension`. |
 | A node/breaker voltage level, drawn with `PositionVoltageLevelLayout` | IIDM nodes only exist in node/breaker topology; bay previews reproduce the horizontal placement of this layout. See [Limitations](#limitations). |
-| A backend applying the change set | For instance one built on [gridsuite-network-modification](https://github.com/gridsuite/network-modification). See [Operations and change set](#operations-and-change-set) for the supported types. |
+| A backend applying the change set | Java PowSyBl (powsybl-iidm-modification + IIDM API), pypowsybl, or any other: each change maps to a PowSyBl class or call. See [Operations and change set](#operations-and-change-set). |
 
 ## Installation
 
@@ -100,8 +104,8 @@ const editor = new NetworkEditor({
                 if (event.action) showForm(event.action);
                 else closeForm();       // gesture cancelled (Esc) or finished
                 break;
-            case 'modifications:changed':
-                showChangeSet(event.modifications);
+            case 'changes:changed':     // raw journal, not normalized: for display only
+                showChangeSet(event.changes);
                 break;
         }
     },
@@ -113,8 +117,8 @@ function onItemClicked(item: ActionMenuItem): void {
 }
 
 // When the user validates the edits
-const modifications = editor.getModifications();  // normalized; may be empty (e.g. create then delete)
-if (modifications.length > 0) await backend.apply(modifications);
+const changes = editor.getChanges();    // normalized; may be empty (e.g. create then delete)
+if (changes.length > 0) await backend.apply(changes);  // sent as is: a plain JSON array
 editor.destroy();                       // then redraw the SLD returned by the backend
 ```
 
@@ -123,7 +127,7 @@ Two complete integrations:
 - [`demo/App.tsx`](demo/App.tsx): standalone demo, with a context menu (`demo/ContextMenu.tsx`) and a generic form
   built from `action.form` (`demo/PropertyForm.tsx`);
 - [`network-editor-demo`](https://github.com/powsybl/powsybl-incubator/tree/network-editor-demo/network-editor-demo): React application with
-  a Spring Boot backend applying the change set with gridsuite-network-modification.
+  a Spring Boot backend applying the change set with PowSyBl only (reference implementation of the format).
 
 ## API
 
@@ -152,8 +156,8 @@ Everything exported by [`src/index.ts`](src/index.ts) is public; anything else i
 | Method                          | Description |
 |---------------------------------|-------------|
 | `undo()` / `redo()`             | Undo or redo the last command. The editor binds no undo/redo shortcut: the host does. |
-| `getModifications()`            | Returns the pending change set as `NetworkModification[]`. |
-| `clearModifications()`          | Reverts every pending command and clears the history. |
+| `getChanges()`                  | Returns the pending change set, normalized, as `NetworkChange[]`: call it when the user sends. |
+| `clearChanges()`                | Reverts every pending command and clears the history. |
 | `cancelGesture()`               | Cancels the gesture in progress (also triggered by `Esc`). |
 | `showIidmNodes(enabled)`        | Toggles the IIDM node debug overlay. |
 | `getViewBox()` / `setViewBox()` | Reads or sets the diagram view box. |
@@ -170,7 +174,7 @@ Events are delivered to `onEvent` as `{ name, ...payload }`:
 |-------------------------|-----------------------------------------|------|
 | `element:selected`      | `{ elements }`                          | The selection changed. |
 | `history:changed`       | `{ canUndo, canRedo }`                  | The undo/redo stack changed. |
-| `modifications:changed` | `{ modifications }`                     | The pending change set changed. |
+| `changes:changed`       | `{ changes }`                           | The pending edits changed. `changes` is the raw journal, one entry per command; use `getChanges()` to send. |
 | `gesture:changed`       | `{ gesture, action }`                   | A gesture started, progressed or ended (e.g. picking the second end of a switch, sliding a bay). `action` is set when a form must be shown. |
 | `menu:requested`        | `{ items, targets, trigger, position }` | The user clicked or right-clicked an editable target. |
 
@@ -183,9 +187,9 @@ The editor offers **actions** (`EditorAction`); the host decides how to show the
 | `id`                 | Unique id of the action, e.g. to key a form. |
 | `operation`, `subject` | What the action does (`EditOperation`) and on what (an element type, a destination busbar, a selection size). |
 | `form`               | `PropertyDescriptor[]` describing the fields to ask (`key`, `type`, `options`, `required`, `min`, `max`, `unit`, `readOnly`…). Empty when no form is needed. |
-| `initial`            | Initial form values. For a feeder bay creation or a property update, it is the very GridSuite modification the action would produce, so a GridSuite dialog can open on it. |
+| `initial`            | Initial form values, flat: the form defaults and a proposed `equipmentId` for a creation (plus `voltageLevelId`, `busOrBusbarSectionId`, `positionOrder` for a feeder bay), the known properties for an edit. |
 | `equipment`          | The equipment the action applies to, if any. |
-| `run(values?)`       | Applies the action with the form values. Returns `false` when refused (invalid values, id already taken…). |
+| `run(values?)`       | Applies the action with the form values. The keys of `form` become the change `attributes`; any other non-null key goes to the change `extra` (see [Host data](#host-data-extra)). Returns `false` when refused (invalid values, id already taken…). |
 
 Helpers to build menus:
 
@@ -199,27 +203,56 @@ Helpers to build menus:
 
 ## Operations and change set
 
-Each operation produces one entry of the change set. The format follows the DTOs of gridsuite-network-modification
-(`ModificationInfos`); some types only exist in its fork
-[`clementleclercRTE/network-modification`](https://github.com/clementleclercRTE/network-modification) (branch
-`network-editor`), and some have no backend support yet.
+Each user gesture produces one command, and each command one entry of the change set (`NetworkChange`, exported types).
 
-| Operation | Target | Modification | Backend support |
-|---|---|---|---|
-| `CREATE_FEEDER_BAY` | busbar | `LOAD_CREATION`, `GENERATOR_CREATION`, `BATTERY_CREATION`, `SHUNT_COMPENSATOR_CREATION`, `STATIC_VAR_COMPENSATOR_CREATION`, `CONVERTER_STATION_CREATION`, `LCC_CONVERTER_STATION_CREATION`, `BOUNDARY_LINE_CREATION` | GridSuite |
-| `CREATE_INJECTION` | free node | `NODE_INJECTION_CREATION` | none yet |
-| `CREATE_SWITCHED_INJECTION` | node | `SWITCHED_INJECTION_CREATION` | none yet |
-| `CREATE_SWITCH` | two nodes | `SWITCH_CREATION` | fork |
-| `CREATE_BUSBAR` | busbar | `BUSBAR_CREATION` | fork |
-| `CREATE_COUPLING` | two busbars | `CREATE_COUPLING_DEVICE` | GridSuite |
-| `DELETE_BAY` | equipment | `EQUIPMENT_DELETION` | GridSuite |
-| `DELETE` | equipment | `ELEMENT_DELETION` | none yet |
-| `REPLACE` | injection | `EQUIPMENT_DELETION` + creation (`*_CREATION`, or `NODE_INJECTION_CREATION` off a busbar bay) | GridSuite / none yet |
-| `RENAME` | equipment, busbar | `EQUIPMENT_RENAME` | fork |
-| `UPDATE_PROPERTIES` | equipment | `*_MODIFICATION`; `EQUIPMENT_ATTRIBUTE_MODIFICATION` for a switch state | GridSuite |
-| `MOVE_BAY`, `UPDATE_BAY_POSITION`, `FLIP_BAY_DIRECTION` | bay | `MOVE_VOLTAGE_LEVEL_FEEDER_BAYS` | GridSuite |
+Conventions:
 
-Use `isSupported` to hide the operations your backend cannot apply.
+- **`kind`**: the powsybl-iidm-modification class when there is one (`CreateFeederBay` → `CREATE_FEEDER_BAY`);
+- **fields**: the PowSyBl builder parameters or pypowsybl columns (`busOrBusbarSectionId`, `positionOrder`,
+  `connectableId`);
+- **`attributes`**: IIDM attributes, scalar values only (`p0`, `targetP`, `voltageRegulatorOn`, `open`);
+- **optional fields** are left out of the JSON when they have no value, never `null`.
+
+| Operation | Target | `kind` |
+|---|---|---|
+| `CREATE_FEEDER_BAY` | busbar | `CREATE_FEEDER_BAY` |
+| `CREATE_INJECTION` | free node | `CREATE_INJECTION` |
+| `CREATE_SWITCHED_INJECTION` | node | `CREATE_INJECTION` with `switch` |
+| `CREATE_SWITCH` | two nodes | `CREATE_SWITCH` |
+| `CREATE_BUSBAR` | busbar | `CREATE_BUSBAR_SECTION` |
+| `CREATE_COUPLING` | two busbars | `CREATE_COUPLING_DEVICE` |
+| `DELETE_BAY` | equipment | `REMOVE_FEEDER_BAY` |
+| `DELETE` | equipment | `REMOVE_ELEMENT` |
+| `REPLACE` | injection | `REMOVE_FEEDER_BAY` + `CREATE_FEEDER_BAY` (`REMOVE_ELEMENT` + `CREATE_INJECTION` off a busbar bay) |
+| `RENAME` | equipment, busbar | `RENAME` |
+| `UPDATE_PROPERTIES`, `TOGGLE_SWITCH` | equipment | `UPDATE_ATTRIBUTES` (`open` for a switch) |
+| `MOVE_BAY`, `UPDATE_BAY_POSITION`, `FLIP_BAY_DIRECTION` | bay | `MOVE_FEEDER_BAY` |
+
+```json
+[
+  { "kind": "CREATE_FEEDER_BAY", "equipmentType": "LOAD", "id": "NEW_LOAD", "voltageLevelId": "VL1",
+    "busOrBusbarSectionId": "BBS1", "positionOrder": 40, "direction": "BOTTOM",
+    "attributes": { "loadType": "UNDEFINED", "p0": 10, "q0": 0 } },
+  { "kind": "UPDATE_ATTRIBUTES", "equipmentType": "SWITCH", "id": "BREAKER_1", "attributes": { "open": true } }
+]
+```
+
+`getChanges()` returns the change set **normalized**, ready to be applied in order: one entry per equipment, edits of a
+created equipment folded into its creation, a creation followed by a deletion dropped, and the order removals → renames
+→ creations → couplings → attributes → moves. The host sends this array as is.
+
+Use `isSupported` to hide the operations your backend cannot apply (e.g. `MOVE_BAY` with pypowsybl).
+
+### Host data (`extra`)
+
+`extra` lets any host carry its own data with the change set, without the editor knowing it (e.g. a GridSuite form
+field such as `equipmentName`):
+
+- the values given to `action.run(values)` whose key is not in `action.form`, `null` and `undefined` aside, go to
+  `extra`; the editor never reads them;
+- successive edits of an equipment merge it (the last value wins), into its creation when it is a new one;
+- only on `CREATE_FEEDER_BAY`, `CREATE_INJECTION` and `UPDATE_ATTRIBUTES`, and absent when empty;
+- a PowSyBl backend ignores it; a host adapter can use it.
 
 ## Styling
 
@@ -265,11 +298,10 @@ src/
 ├── editor/         # NetworkEditor (public facade), EditorCore, PendingPainter (previews)
 ├── layout/         # bay reflow, forks and diagram geometry
 ├── model/          # editor model built from the SLD metadata
-├── modifications/  # change set types and normalization
+├── changes/        # change set format (NetworkChange) and normalization
 ├── types.ts        # shared types and constants
 └── index.ts        # public API
 demo/               # standalone React demo
-docs/               # design notes (in French)
 ```
 
 ## License

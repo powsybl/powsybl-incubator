@@ -53,7 +53,6 @@ function load(provisionalId: string, extra: Partial<CreateSpec> = {}): CreateSpe
     return { type: 'LOAD', provisionalId, properties: { p0: 10, q0: 0 }, ...extra };
 }
 
-/** Moves a pending bay to the first free order after `from`. */
 function moveToFreeOrder(core: EditorCore, equipmentId: string, from: number, direction: BayPosition['direction']): number {
     let order = from + 1;
     while (!core.setBayPosition(equipmentId, { order, direction })) order++;
@@ -245,6 +244,27 @@ describe('EditorCore creations from a host form', () => {
                 attributes: expect.objectContaining({ p0: 5 }),
                 extra: { properties: FREE_PROPERTIES },
             }),
+        ]);
+    });
+
+    it('carries the host fields of an injection created behind a switch', () => {
+        const { core, model } = setup();
+        const node = model.collectTargets().find((target) => target.kind === 'NODE')!;
+        const extra = { equipmentName: 'Load X' };
+        core.createSwitchedInjection(node.id, load('X', { switchType: 'BREAKER', extra }));
+
+        expect(core.getChanges()).toEqual([expect.objectContaining({ kind: 'CREATE_INJECTION', id: 'X', extra })]);
+    });
+
+    it('carries the host fields of a replacement into its creation', () => {
+        const { core } = setup();
+        const extra = { equipmentName: 'Generator X' };
+        core.replaceEquipment(EXISTING_LOAD, { ...load('X'), type: 'GENERATOR', extra });
+
+        // This load hangs on a bare node: it is replaced alone (REMOVE_ELEMENT + CREATE_INJECTION).
+        expect(core.getChanges()).toEqual([
+            expect.objectContaining({ kind: 'REMOVE_ELEMENT', id: EXISTING_LOAD }),
+            expect.objectContaining({ kind: 'CREATE_INJECTION', id: 'X', extra }),
         ]);
     });
 

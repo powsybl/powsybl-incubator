@@ -11,7 +11,6 @@ let nextPreview = 0;
 export class CreateCouplingCommand implements Command {
     readonly previewId = `ne-coupling-${nextPreview++}`;
 
-    /** No equipment is named by the editor: the preview stands for the coupling. */
     readonly equipmentId = this.previewId;
 
     constructor(

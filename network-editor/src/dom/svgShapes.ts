@@ -10,12 +10,10 @@ import type { FeederLevels } from '../layout/bayFlip.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Default wire
 const WIRE_BEFORE_SWITCH = 16;
 const WIRE_AFTER_SWITCH = 16;
 const WIRE_WITHOUT_SWITCH = 24;
 
-// Label box next to a pending element.
 const LABEL_HEIGHT = 10;
 const LABEL_TEXT_BASELINE = 7;
 const LABEL_GAP = 5;
@@ -311,7 +309,6 @@ export function alignedExtent(
 
     const sign = side === 'UP' ? -1 : 1;
     const length = sign * (levels.feederY - fromY) - terminalHeight / 2;
-    // shorter than the default stub: keep the stub
     if (length < defaultFeederLength(switchSize)) return {};
     if (switchSize === undefined) return { length };
 

@@ -14,7 +14,6 @@ import type {
 import { normalizeChanges } from './normalize.ts';
 import type { EquipmentProperties } from '../types.ts';
 
-// Helper factories for building test changes
 function load(id: string, overrides: Partial<CreateFeederBay> = {}): CreateFeederBay {
     return {
         kind: 'CREATE_FEEDER_BAY',

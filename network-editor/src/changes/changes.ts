@@ -1,13 +1,5 @@
 import type { ElementType, EquipmentProperties, FeederDirection } from '../types.ts';
 
-/**
- * The change set emitted by the editor: what the user did on the diagram, in the PowSyBl vocabulary.
- * Each `kind` is named after its powsybl-iidm-modification class when there is one (CreateFeederBay,
- * CreateCouplingDevice, RemoveFeederBay, MoveFeederBay), and its fields after the builder parameters or the
- * pypowsybl columns. Attribute names are the IIDM ones (p0, targetP, voltageRegulatorOn...).
- * Optional fields are left out when they have no value.
- */
-
 export type EquipmentType =
     | 'LOAD'
     | 'GENERATOR'
@@ -28,14 +20,8 @@ export type SwitchKind = 'BREAKER' | 'DISCONNECTOR' | 'LOAD_BREAK_SWITCH';
 
 export type BranchSide = 'ONE' | 'TWO' | 'THREE';
 
-/**
- * Host data: the values given to `action.run(values)` outside the editor schema, null ones aside.
- * The editor never reads them: it merges them per equipment (the last value wins) and hands them back.
- * Only on the changes a form produces, and absent when empty. A PowSyBl backend ignores them.
- */
 export type Extra = Record<string, unknown>;
 
-/** A new injection in a new feeder bay on a busbar section: CreateFeederBay, pypowsybl `create_<type>_bay`. */
 export interface CreateFeederBay {
     kind: 'CREATE_FEEDER_BAY';
     equipmentType: EquipmentType;
@@ -48,7 +34,6 @@ export interface CreateFeederBay {
     extra?: Extra;
 }
 
-/** A new injection on an existing node, or behind a new switch from that node: IIDM adder `setNode`. */
 export interface CreateInjection {
     kind: 'CREATE_INJECTION';
     equipmentType: EquipmentType;
@@ -60,7 +45,6 @@ export interface CreateInjection {
     extra?: Extra;
 }
 
-/** A new switch between two existing nodes: `NodeBreakerView.newSwitch()`, pypowsybl `create_switches`. */
 export interface CreateSwitch {
     kind: 'CREATE_SWITCH';
     id: string;
@@ -71,7 +55,6 @@ export interface CreateSwitch {
     open: boolean;
 }
 
-/** A new busbar section, placed with BusbarSectionPosition: pypowsybl `create_busbar_sections`. */
 export interface CreateBusbarSection {
     kind: 'CREATE_BUSBAR_SECTION';
     id: string;
@@ -80,7 +63,6 @@ export interface CreateBusbarSection {
     sectionIndex: number;
 }
 
-/** CreateCouplingDevice, pypowsybl `create_coupling_device`. */
 export interface CreateCouplingDevice {
     kind: 'CREATE_COUPLING_DEVICE';
     voltageLevelId: string;
@@ -88,21 +70,18 @@ export interface CreateCouplingDevice {
     busOrBusbarSectionId2: string;
 }
 
-/** RemoveFeederBay, pypowsybl `remove_feeder_bays`: the connectable and its switches. */
 export interface RemoveFeederBay {
     kind: 'REMOVE_FEEDER_BAY';
     connectableId: string;
     equipmentType?: EquipmentType;
 }
 
-/** One identifiable alone: `remove()`, pypowsybl `remove_elements`. */
 export interface RemoveElement {
     kind: 'REMOVE_ELEMENT';
     id: string;
     equipmentType?: EquipmentType;
 }
 
-/** MoveFeederBay to another busbar section, and/or a new ConnectablePosition (order, direction). */
 export interface MoveFeederBay {
     kind: 'MOVE_FEEDER_BAY';
     connectableId: string;
@@ -113,7 +92,6 @@ export interface MoveFeederBay {
     side?: BranchSide;
 }
 
-/** IIDM setters, pypowsybl `update_<type>s`. A switch opens or closes through `open`. */
 export interface UpdateAttributes {
     kind: 'UPDATE_ATTRIBUTES';
     equipmentType?: EquipmentType;
@@ -122,7 +100,6 @@ export interface UpdateAttributes {
     extra?: Extra;
 }
 
-/** Specific to the editor: IIDM has no id change, the backend decides how to apply it. */
 export interface Rename {
     kind: 'RENAME';
     id: string;
@@ -160,7 +137,6 @@ const EQUIPMENT_TYPES: Record<Exclude<ElementType, 'UNKNOWN'>, EquipmentType> = 
     LOAD_BREAK_SWITCH: 'SWITCH',
 };
 
-/** The IIDM type of an element, undefined when the diagram does not tell it. */
 export function equipmentTypeOf(type: ElementType): EquipmentType | undefined {
     return type === 'UNKNOWN' ? undefined : EQUIPMENT_TYPES[type];
 }

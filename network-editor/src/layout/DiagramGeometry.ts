@@ -83,7 +83,6 @@ export class DiagramGeometry {
         return defaultFeederLevels(params, Math.min(...busbarYs), Math.max(...busbarYs), direction);
     }
 
-    /** Heights of the first drawn feeder on that side. */
     private drawnFeederLevels(vlId: string, direction: FeederDirection): FeederLevels | undefined {
         const feeder = this.model.feederNodes(vlId, direction).find((node) => !isCreatedNodeId(node.id));
         return feeder && this.levelsOf(feeder);

@@ -127,7 +127,6 @@ export class EditorModel {
         return byPrefix ?? this.getNodesForEquipment(info.equipmentId)[0];
     }
 
-    /** Debug overlay: the IIDM node each drawn node stands on, if it names one. */
     collectNodeStatus(): Map<string, NodeDiagnostic> {
         const diagnostics = new Map<string, NodeDiagnostic>();
         for (const node of this.metadata.nodes) {
@@ -173,7 +172,6 @@ export class EditorModel {
         return this.feederInfosById.get(id);
     }
 
-    /** The side of a branch the feeder stands for (ONE, TWO, THREE), undefined for an injection. */
     feederSide(feeder: NodeMetadata): BranchSide | undefined {
         const infos = this.getFeederInfosForEquipment(feeder.equipmentId ?? '');
         return infos.find((info) => info.id.startsWith(feeder.id) && info.side)?.side as BranchSide | undefined;
@@ -270,7 +268,6 @@ export class EditorModel {
         removeFrom(this.wiresByNode, nodeId, wire);
     }
 
-    /** Scope of a plain equipment delete: its nodes and their direct wires. */
     collectElementScope(equipmentId: string): DeleteScope {
         const nodes = this.getNodesForEquipment(equipmentId);
         const wires = new Map<string, WireMetadata>();

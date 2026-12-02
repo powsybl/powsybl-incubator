@@ -8,7 +8,6 @@ export interface LayoutCell {
     section?: number;
 }
 
-/** A bay waiting to be created */
 export interface AddedCell {
     id: string;
     width: number;
@@ -21,9 +20,6 @@ interface Rank {
     space: number;
 }
 
-/**
- * Returns the new left edge of every cell, drawn and added.
- */
 export function reflowCells(
     cells: readonly LayoutCell[],
     added: readonly AddedCell[] = [],

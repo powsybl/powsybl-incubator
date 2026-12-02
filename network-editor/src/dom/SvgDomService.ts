@@ -216,7 +216,6 @@ export class SvgDomService {
         }
     }
 
-    /** Debug overlay: shows the IIDM node each element stands on. */
     setIidmOverlay(diagnostics: ReadonlyMap<string, NodeDiagnostic>): void {
         const svg = this.getSvgRoot();
         if (!svg) return;
@@ -248,7 +247,6 @@ export class SvgDomService {
         }
     }
 
-    /** Extern and intern cells of the voltage level drawn around this busbar. */
     voltageLevelCells(busbarId: string): Element[] {
         const level = this.findElementById(busbarId)?.closest('g.sld-voltage-level');
         if (!level) return [];

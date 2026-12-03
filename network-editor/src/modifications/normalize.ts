@@ -43,6 +43,7 @@ interface EquipmentHistory {
     deletion?: EquipmentDeletion;
     properties?: { type: EquipmentModification['type']; fields: Record<string, unknown> };
     switchOpen?: boolean;
+    initialSwitchOpen?: boolean;
     move?: { voltageLevelId: string; bay: MoveFeederBay };
 }
 
@@ -123,6 +124,7 @@ function record(history: EquipmentHistory, modification: NetworkModification): v
             break;
         case 'SWITCH_STATE':
             history.switchOpen = (modification as EquipmentAttributeModification).equipmentAttributeValue;
+            history.initialSwitchOpen ??= !history.switchOpen;
             break;
         case 'MOVE': {
             const move = modification as MoveVoltageLevelFeederBays;
@@ -155,7 +157,7 @@ function emitExisting(history: EquipmentHistory): NetworkModification[] {
     const emitted: NetworkModification[] = [];
     if (history.originalId !== history.currentId) emitted.push(renameOf(history));
     if (history.properties) emitted.push(propertiesOf(history, history.properties));
-    if (history.switchOpen !== undefined) emitted.push(switchStateOf(history, history.switchOpen));
+    if ( history.switchOpen != history.initialSwitchOpen && history.switchOpen !== undefined) emitted.push(switchStateOf(history, history.switchOpen));
     if (history.move) emitted.push(moveOf(history, history.move));
     return emitted;
 }

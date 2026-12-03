@@ -2,6 +2,8 @@ package com.example.networkeditor;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.iidm.modification.CloseSwitch;
+import com.powsybl.iidm.modification.OpenSwitch;
 import com.powsybl.iidm.modification.topology.CreateCouplingDeviceBuilder;
 import com.powsybl.iidm.modification.topology.CreateFeederBayBuilder;
 import com.powsybl.iidm.modification.topology.MoveFeederBayBuilder;
@@ -224,6 +226,7 @@ public class Service {
         } else {
             throw new PowsyblException("Cannot remove '" + id + "': neither a connectable nor a switch");
         }
+
     }
 
     private static void moveFeederBay(Network network, Changes.MoveFeederBay change) {
@@ -258,9 +261,13 @@ public class Service {
     private void updateAttributes(Network network, Changes.UpdateAttributes change) {
         Identifiable<?> identifiable = network.getIdentifiable(change.id());
         if (identifiable == null) {
-            throw new PowsyblException("Unknown element '" + change.id() + "'");
+            throw new PowsyblException("Identifiable " + change.id() + " not found");
         }
-        applyAttributes(identifiable, change.attributes());
+        if (identifiable instanceof Switch && change.attributes().get("open") instanceof Boolean open){
+            (open ? new OpenSwitch(change.id()) : new CloseSwitch(change.id())).apply(network);
+            return;
+        }
+        applyAttributes(identifiable,change.attributes());
     }
 
     /** IIDM has no id change: the demo renames in place, feeder names included. */

@@ -1,0 +1,126 @@
+package com.example.networkeditor;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.powsybl.commons.PowsyblException;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.VoltageLevel;
+import com.powsybl.iidm.serde.NetworkSerDe;
+import com.powsybl.sld.SingleLineDiagram;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringWriter;
+import java.util.List;
+
+
+@RestController
+@RequestMapping("/network")
+@CrossOrigin(origins = "*")
+public class Controller {
+
+    private final NetworkState networkState;
+    private final ObjectMapper objectMapper;
+    private final Service service;
+
+    Controller(NetworkState networkState, Service service, ObjectMapper objectMapper) {
+        this.networkState = networkState;
+        this.service = service;
+        this.objectMapper = objectMapper;
+    }
+
+
+    // LOADER
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Dto.loadNetworkResponse uploadNetwork(@RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "uploaded file is empty");
+        }
+
+        String fileName = file.getOriginalFilename();
+        if (fileName == null) {
+            throw new ResponseStatusException(HttpStatus.EXPECTATION_FAILED, "no fileName");
+        }
+
+        Network network;
+
+        try (InputStream data = file.getInputStream()) {
+            network = Network.read(fileName, data);
+        } catch (IOException | PowsyblException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "failed to read " + fileName + " : " + e.getMessage(), e);
+        }
+
+        networkState.set(network);
+
+        return toResponse(fileName, network);
+    }
+
+    private static Dto.loadNetworkResponse toResponse(String source, Network network) {
+        return new Dto.loadNetworkResponse(source, new Dto.NetworkInfo(
+                network.getId(),
+                network.getSubstationCount(),
+                network.getVoltageLevelCount()
+        ));
+    }
+
+    // INFOS
+    @GetMapping("/infos/voltage_levels")
+    public List<String> getVoltageLevelsIds() {
+        return networkState.get().getVoltageLevelStream().map(VoltageLevel::getId).toList();
+    }
+
+    @PostMapping("/sld")
+    public Dto.SldResponse getSld(@RequestBody Dto.SldRequest request) {
+        StringWriter svg = new StringWriter();
+        StringWriter metadata = new StringWriter();
+
+        try {
+            VoltageLevel voltageLevel = networkState.get().getVoltageLevel(request.vlId());
+            if (voltageLevel != null) {
+                service.ensurePositions(voltageLevel);
+            }
+            SingleLineDiagram.draw(networkState.get(), request.vlId(), svg, metadata);
+        }catch (PowsyblException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to get svg : " + e.getMessage(), e );
+        }
+
+        try {
+            return new Dto.SldResponse(
+                    svg.toString(),
+                    objectMapper.readTree(metadata.toString()),
+                    service.readProperties(networkState.get(), request.vlId()));
+        } catch (JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to get metadata : " + e.getMessage(), e );
+        }
+    }
+
+
+
+    // MODIFICATORS
+
+    @PostMapping("/modifications")
+    public void applyChanges(@RequestBody List<Changes.Change> changes) {
+        Network copy = NetworkSerDe.copy(networkState.get());
+        for (int i = 0; i < changes.size(); i++) {
+            Changes.Change change = changes.get(i);
+            try {
+                service.apply(copy, change);
+            } catch (RuntimeException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Change " + i + " (" + change.getClass().getSimpleName() + ") : " + e.getMessage(), e);
+            }
+        }
+        networkState.set(copy);
+    }
+}
